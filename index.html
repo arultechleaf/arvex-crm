@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arvex CRM | Arvex Technologies</title>
+<meta name="description" content="Arvex CRM - simple mobile and web app to manage clients, follow-ups, sales and marketing.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0f172a;color:#e2e8f0}
+header{background:#111827;padding:16px;position:sticky;top:0}h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#94a3b8}
+main{max-width:1000px;margin:auto;padding:16px;display:grid;gap:16px}
+.card{background:#1e293b;border-radius:14px;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+input,select,textarea,button{width:100%;padding:11px;border-radius:9px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px}
+button{background:#2563eb;border:0;font-weight:700;cursor:pointer}.green{background:#16a34a}.gray{background:#475569}.red{background:#dc2626}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.stat{background:#1e293b;border-radius:12px;padding:14px;text-align:center}.stat b{font-size:24px;display:block}
+.client{border:1px solid #334155;border-radius:12px;padding:12px;margin-top:10px}.row{display:flex;gap:8px;flex-wrap:wrap}.row a,.row button{flex:1;text-align:center;text-decoration:none;padding:10px;border-radius:9px;color:#fff;background:#334155}
+.badge{background:#2563eb;padding:2px 8px;border-radius:99px;font-size:12px}@media(max-width:600px){h1{font-size:19px}main{padding:10px}}
+</style>
+</head>
+<body>
+<header><h1>Arvex CRM</h1><p>Clients · Follow-ups · Sales · Marketing — Arvex Technologies</p></header>
+<main>
+<section class="stats">
+<div class="stat"><b id="sTotal">0</b>Clients</div>
+<div class="stat"><b id="sToday">0</b>Follow-up Today</div>
+<div class="stat"><b id="sWon">0</b>Sales Won</div>
+<div class="stat"><b id="sValue">₹0</b>Sales Value</div>
+</section>
+<section class="card"><h2>Add Client</h2><form id="form"><div class="grid">
+<input name="name" placeholder="Client name *" required>
+<input name="phone" placeholder="Phone / WhatsApp *" required>
+<input name="business" placeholder="Business name">
+<input name="website" placeholder="Website (optional)">
+<select name="status"><option>New</option><option>Follow-up</option><option>Won</option><option>Lost</option></select>
+<input name="value" type="number" placeholder="Sales value ₹">
+<input name="follow" type="date" title="Follow-up date">
+<input name="need" placeholder="Need: Website / App / CRM">
+</div><br><textarea name="notes" placeholder="Notes"></textarea><br><br><button>➕ Add Client</button></form></section>
+<section class="card"><h2>Clients</h2><input id="search" placeholder="🔍 Search client..." oninput="render()"><div id="list"></div></section>
+<section class="card"><h2>Marketing</h2><p>Ready WhatsApp message for clients:</p><textarea id="msg" rows="3">Hi, this is Arvex Technologies. We build websites and mobile apps for small businesses. Reply here for price and details.</textarea><br><br><button class="green" onclick="sendMarketing()">Send on WhatsApp to First Client</button></section>
+<section class="card"><h2>Website Check</h2><div class="grid"><input id="checkUrl" placeholder="example.com"><button onclick="checkSite()">Check Website</button></div><p id="checkResult"></p></section>
+</main>
+<script>
+let clients=JSON.parse(localStorage.getItem('arvexClients')||'[]');
+const save=()=>localStorage.setItem('arvexClients',JSON.stringify(clients));
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('form').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));clients.unshift({id:Date.now(),...d});save();e.target.reset();render();};
+function render(){const q=document.getElementById('search').value.toLowerCase();const today=new Date().toISOString().slice(0,10);
+document.getElementById('sTotal').textContent=clients.length;
+document.getElementById('sToday').textContent=clients.filter(c=>c.follow===today).length;
+document.getElementById('sWon').textContent=clients.filter(c=>c.status==='Won').length;
+document.getElementById('sValue').textContent='₹'+clients.filter(c=>c.status==='Won').reduce((a,c)=>a+(+c.value||0),0).toLocaleString('en-IN');
+document.getElementById('list').innerHTML=clients.filter(c=>JSON.stringify(c).toLowerCase().includes(q)).map(c=>`<div class="client"><b>${esc(c.name)}</b> <span class="badge">${esc(c.status)}</span><br>${esc(c.business)} · ${esc(c.phone)}<br>Need: ${esc(c.need)} · Value: ₹${esc(c.value||0)} · Follow-up: ${esc(c.follow||'-')}<br>${esc(c.notes)}<div class="row" style="margin-top:8px"><a href="https://wa.me/${String(c.phone).replace(/\D/g,'')}?text=${encodeURIComponent('Hi '+c.name+', this is Arvex Technologies.')}" target="_blank">WhatsApp</a><a href="tel:${esc(c.phone)}">Call</a><button class="gray" onclick="cycle(${c.id})">Next Status</button><button class="red" onclick="del(${c.id})">Delete</button></div></div>`).join('')||'<p>No clients yet. Add your first client above.</p>';}
+function cycle(id){const s=['New','Follow-up','Won','Lost'];const c=clients.find(x=>x.id===id);c.status=s[(s.indexOf(c.status)+1)%s.length];save();render();}
+function del(id){if(confirm('Delete this client?')){clients=clients.filter(c=>c.id!==id);save();render();}}
+function sendMarketing(){if(!clients.length)return alert('Add a client first');const c=clients[0];open('https://wa.me/'+String(c.phone).replace(/\D/g,'')+'?text='+encodeURIComponent(document.getElementById('msg').value),'_blank');}
+function checkSite(){let u=document.getElementById('checkUrl').value.trim();if(!u)return;if(!u.startsWith('http'))u='https://'+u;document.getElementById('checkResult').innerHTML='Checking...';fetch(u,{mode:'no-cors'}).then(()=>{document.getElementById('checkResult').innerHTML='✅ Website opens: <a href="'+u+'" target="_blank" style="color:#93c5fd">'+u+'</a><br>Check on Google: <a href="https://www.google.com/search?q=site:'+encodeURIComponent(u.replace('https://',''))+'" target="_blank" style="color:#93c5fd">Google site search</a>';}).catch(()=>{document.getElementById('checkResult').textContent='❌ Website did not open. It may be down or slow.';});}
+render();
+</script>
+</body>
+</html>
